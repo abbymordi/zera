@@ -77,11 +77,37 @@ export function PayPage() {
     ? (me.linkedCards.find((card) => card.id === funding.id)?.isCredit ? creditCardFee(cents) : 0)
     : 0;
 
+  const peopleForReview = (): User[] | null => {
+    if (selected.length > 0) return selected;
+    const typed = query.trim();
+    if (!typed) {
+      setError("Type a name, then pick them from the list.");
+      return null;
+    }
+    if (results.length === 1) {
+      const person = results[0];
+      setSelected([person]);
+      setQuery("");
+      if (mode === "split" && cents) {
+        setShares({ [person.id]: (cents / 100).toFixed(2) });
+        setCustomShares(false);
+      }
+      return [person];
+    }
+    if (results.length > 1) {
+      setError("A few people match that. Tap the one you mean.");
+      return null;
+    }
+    setError("Nobody on Zera matches that. They need an account before you can pay them.");
+    return null;
+  };
+
   const review = () => {
-    if (selected.length === 0) return setError("Choose at least one person.");
+    const people = peopleForReview();
+    if (!people) return;
     if (!cents) return setError("Enter an amount.");
     if (!note.trim()) return setError("Add a note. What's it for?");
-    if (mode === "split" && shareSum !== cents) {
+    if (mode === "split" && people === selected && shareSum !== cents) {
       return setError(`Shares add up to ${formatRand(shareSum)}. The total is ${formatRand(cents)}.`);
     }
     setError("");
@@ -111,7 +137,7 @@ export function PayPage() {
   };
 
   if (step === "done") {
-    const verb = mode === "pay" ? "Paid" : "Requested";
+    const verb = mode === "pay" ? "Payment sent" : mode === "request" ? "Request sent" : "Split sent";
     return (
       <Screen title="Done" backTo="/home">
         <div className="success-mark" aria-hidden="true">✓</div>
@@ -147,6 +173,9 @@ export function PayPage() {
             <span>To</span>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, @username, or mobile" />
           </label>
+          {query.trim() && results.length === 0 ? (
+            <p className="fine">Nobody on Zera matches that. They need an account before you can pay them.</p>
+          ) : null}
           {results.length > 0 ? (
             <div className="search-pop">
               {results.slice(0, 6).map((user) => (
